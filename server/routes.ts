@@ -1,0 +1,257 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import multer from "multer";
+import { storage } from "./storage";
+import { documentAI } from "./services/documentAI";
+import { ifrs16Calculator } from "./services/ifrs16Calculator";
+import { insertLeaseDocumentSchema, insertLeaseSchema, insertLeaseCalculationSchema } from "@shared/schema";
+
+const upload = multer({ 
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'application/pdf') {
+      cb(null, true);
+    } else {
+      cb(new Error('Only PDF files are allowed'));
+    }
+  }
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Dashboard Stats
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // Document Upload
+  app.post("/api/documents/upload", upload.single('document'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const { originalname, buffer } = req.file;
+      const documentType = req.body.documentType || "Commercial Lease Agreement";
+
+      // Create document record
+      const document = await storage.createLeaseDocument({
+        filename: originalname,
+        documentType,
+        processingStatus: "processing",
+        ocrData: null,
+        extractedTerms: null,
+      });
+
+      // Process document with Document AI (async)
+      setTimeout(async () => {
+        try {
+          const ocrResult = await documentAI.processDocument(buffer, originalname);
+          
+          await storage.updateLeaseDocument(document.id, {
+            processingStatus: "completed",
+            ocrData: ocrResult,
+            extractedTerms: ocrResult.extractedTerms,
+          });
+
+          // If extraction successful, create lease record
+          if (ocrResult.extractedTerms) {
+            const terms = ocrResult.extractedTerms;
+            const ibr = ifrs16Calculator.calculateNigerianIBR('BBB', terms.leaseTerm || 60, 'office');
+            
+            const lease = await storage.createLease({
+              documentId: document.id,
+              propertyName: terms.propertyName || "Unknown Property",
+              location: terms.location || "Nigeria",
+              lessor: terms.lessor || "Unknown Lessor",
+              lessee: terms.lessee || "Unknown Lessee",
+              leaseType: terms.leaseType || "Commercial Lease Agreement",
+              commencementDate: new Date(terms.commencementDate || Date.now()),
+              terminationDate: new Date(terms.terminationDate || Date.now()),
+              leaseTerm: terms.leaseTerm || 60,
+              monthlyRent: terms.monthlyRent?.toString() || "0",
+              incrementalBorrowingRate: ibr.toString(),
+              leaseExtensionOptions: terms.extensionOptions || [],
+              initialDirectCosts: terms.initialDirectCosts?.toString() || "0",
+              prepaidRent: terms.prepaidRent?.toString() || "0",
+              status: "active",
+            });
+
+            // Calculate IFRS 16 values
+            const calculationResult = ifrs16Calculator.calculateLeaseAccounting({
+              monthlyRent: terms.monthlyRent || 0,
+              leaseTerm: terms.leaseTerm || 60,
+              commencementDate: new Date(terms.commencementDate || Date.now()),
+              incrementalBorrowingRate: ibr,
+              initialDirectCosts: terms.initialDirectCosts || 0,
+              prepaidRent: terms.prepaidRent || 0,
+              leaseExtensionOptions: terms.extensionOptions || [],
+            });
+
+            await storage.createLeaseCalculation({
+              leaseId: lease.id,
+              leaseLiability: calculationResult.leaseLiability.toString(),
+              rouAsset: calculationResult.rouAsset.toString(),
+              presentValueOfPayments: calculationResult.presentValueOfPayments.toString(),
+              ifrsCompliant: true,
+              calculationDetails: calculationResult.calculationDetails,
+            });
+          }
+        } catch (error) {
+          await storage.updateLeaseDocument(document.id, {
+            processingStatus: "failed",
+          });
+        }
+      }, 1000);
+
+      res.json({ 
+        message: "Document uploaded successfully", 
+        documentId: document.id,
+        processingStatus: "processing"
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to upload document" });
+    }
+  });
+
+  // Get all documents
+  app.get("/api/documents", async (req, res) => {
+    try {
+      const documents = await storage.getAllLeaseDocuments();
+      res.json(documents);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  // Get document by ID
+  app.get("/api/documents/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const document = await storage.getLeaseDocument(id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(document);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document" });
+    }
+  });
+
+  // Get all leases
+  app.get("/api/leases", async (req, res) => {
+    try {
+      const leases = await storage.getAllLeases();
+      res.json(leases);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch leases" });
+    }
+  });
+
+  // Get lease by ID
+  app.get("/api/leases/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const lease = await storage.getLease(id);
+      if (!lease) {
+        return res.status(404).json({ error: "Lease not found" });
+      }
+      res.json(lease);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch lease" });
+    }
+  });
+
+  // Get leases by status
+  app.get("/api/leases/status/:status", async (req, res) => {
+    try {
+      const status = req.params.status;
+      const leases = await storage.getLeasesByStatus(status);
+      res.json(leases);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch leases by status" });
+    }
+  });
+
+  // Get lease calculations
+  app.get("/api/calculations", async (req, res) => {
+    try {
+      const calculations = await storage.getAllLeaseCalculations();
+      res.json(calculations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch calculations" });
+    }
+  });
+
+  // Get calculations for a specific lease
+  app.get("/api/leases/:id/calculations", async (req, res) => {
+    try {
+      const leaseId = parseInt(req.params.id);
+      const calculations = await storage.getLeaseCalculationsByLeaseId(leaseId);
+      res.json(calculations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch lease calculations" });
+    }
+  });
+
+  // Recalculate IFRS 16 values for a lease
+  app.post("/api/leases/:id/recalculate", async (req, res) => {
+    try {
+      const leaseId = parseInt(req.params.id);
+      const lease = await storage.getLease(leaseId);
+      
+      if (!lease) {
+        return res.status(404).json({ error: "Lease not found" });
+      }
+
+      const calculationResult = ifrs16Calculator.calculateLeaseAccounting({
+        monthlyRent: parseFloat(lease.monthlyRent),
+        leaseTerm: lease.leaseTerm,
+        commencementDate: lease.commencementDate,
+        incrementalBorrowingRate: parseFloat(lease.incrementalBorrowingRate),
+        initialDirectCosts: parseFloat(lease.initialDirectCosts || "0"),
+        prepaidRent: parseFloat(lease.prepaidRent || "0"),
+        leaseExtensionOptions: lease.leaseExtensionOptions || [],
+      });
+
+      const calculation = await storage.createLeaseCalculation({
+        leaseId: lease.id,
+        leaseLiability: calculationResult.leaseLiability.toString(),
+        rouAsset: calculationResult.rouAsset.toString(),
+        presentValueOfPayments: calculationResult.presentValueOfPayments.toString(),
+        ifrsCompliant: true,
+        calculationDetails: calculationResult.calculationDetails,
+      });
+
+      res.json(calculation);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to recalculate lease values" });
+    }
+  });
+
+  // Calculate Nigerian IBR
+  app.post("/api/calculate-ibr", async (req, res) => {
+    try {
+      const { creditRating, leaseTerm, assetClass } = req.body;
+      
+      const ibr = ifrs16Calculator.calculateNigerianIBR(
+        creditRating || 'BBB',
+        leaseTerm || 60,
+        assetClass || 'office'
+      );
+
+      res.json({ ibr });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to calculate IBR" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
