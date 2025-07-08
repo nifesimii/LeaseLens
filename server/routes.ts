@@ -1,6 +1,6 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
-import multer from "multer";
+import multer, { type FileFilterCallback } from "multer";
 import { storage } from "./storage";
 import { documentAI } from "./services/documentAI";
 import { ifrs16Calculator } from "./services/ifrs16Calculator";
@@ -9,7 +9,7 @@ import { insertLeaseDocumentSchema, insertLeaseSchema, insertLeaseCalculationSch
 const upload = multer({ 
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
-  fileFilter: (req, file, cb) => {
+  fileFilter: (req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
     if (file.mimetype === 'application/pdf') {
       cb(null, true);
     } else {

@@ -15,12 +15,12 @@ This is a comprehensive web application designed to help Nigerian businesses man
 - **Build Tool**: Vite for fast development and optimized builds
 
 ### Backend Architecture
-- **Runtime**: Node.js with Express.js server
-- **Language**: TypeScript with ES modules
-- **Database**: PostgreSQL with Drizzle ORM
-- **Database Provider**: Neon serverless PostgreSQL
-- **File Processing**: Multer for file uploads with memory storage
-- **Development**: Hot module replacement via Vite middleware
+- **Runtime**: Python 3.11 with FastAPI framework
+- **Language**: Python with Pydantic models and type hints
+- **Storage**: In-memory storage implementation (MemoryStorage class)
+- **File Processing**: FastAPI File/UploadFile for document uploads
+- **API Documentation**: Automatic OpenAPI/Swagger documentation
+- **Development**: Uvicorn server with hot reload capability
 
 ### Database Schema
 - **lease_documents**: Stores uploaded lease documents and processing status
@@ -99,7 +99,14 @@ This is a comprehensive web application designed to help Nigerian businesses man
 
 ```
 Changelog:
-- July 08, 2025. Initial setup
+- July 08, 2025. Initial setup with comprehensive Nigerian IFRS 16 lease management system
+- July 08, 2025. Implemented FastAPI/Python backend as requested by user
+  - Created complete FastAPI backend with Nigerian market-specific features
+  - Implemented IFRS 16 calculation engine with CBN rates and Nigerian IBR
+  - Added mock Document AI service ready for Google Cloud integration
+  - Built in-memory storage system for development/testing
+  - Integrated Nigerian cities, states, and lease document types
+  - Added background document processing with OCR extraction
 ```
 
 ## User Preferences
