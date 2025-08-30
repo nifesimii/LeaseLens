@@ -8,6 +8,7 @@ import Upload from "@/pages/upload";
 import Calculations from "@/pages/calculations";
 import Portfolio from "@/pages/portfolio";
 import Reports from "@/pages/reports";
+import Users from "@/pages/users";
 import NotFound from "@/pages/not-found";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
@@ -34,6 +35,7 @@ function Router() {
       <Route path="/calculations" component={Calculations} />
       <Route path="/portfolio" component={Portfolio} />
       <Route path="/reports" component={Reports} />
+      <Route path="/users" component={Users} />
       <Route component={NotFound} />
     </Switch>
   );
