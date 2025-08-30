@@ -1,6 +1,10 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import multer, { type FileFilterCallback } from "multer";
+import session from "express-session";
+import cookieParser from "cookie-parser";
+import bcrypt from "bcryptjs";
+// import jwt from "jsonwebtoken"; // Not needed for session-based auth
 import { storage } from "./storage";
 import { documentAI } from "./services/documentAI";
 import { ifrs16Calculator } from "./services/ifrs16Calculator";
@@ -18,10 +22,107 @@ const upload = multer({
   }
 });
 
+// Session configuration
+const sessionConfig = {
+  secret: process.env.SESSION_SECRET || 'your-secret-key-here',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: false, // Set to true in production with HTTPS
+    httpOnly: true,
+    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+  }
+};
+
 export async function registerRoutes(app: Express): Promise<Server> {
-  
-  // Dashboard Stats
-  app.get("/api/dashboard/stats", async (req, res) => {
+  // Middleware
+  app.use(cookieParser());
+  app.use(session(sessionConfig));
+
+  // Demo user for testing
+  const demoUser = {
+    id: 1,
+    email: "demo@leaseflow.ng",
+    password: await bcrypt.hash("demo123", 10), // Hashed password
+    firstName: "Demo",
+    lastName: "User",
+    role: "admin",
+    department: "Finance"
+  };
+
+  // Authentication Routes
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+
+      // For demo purposes, check against demo user
+      if (email === demoUser.email) {
+        const isValidPassword = await bcrypt.compare(password, demoUser.password);
+        
+        if (isValidPassword) {
+          const userResponse = {
+            id: demoUser.id,
+            email: demoUser.email,
+            firstName: demoUser.firstName,
+            lastName: demoUser.lastName,
+            role: demoUser.role,
+            department: demoUser.department
+          };
+
+          // Store user in session
+          (req.session as any).user = userResponse;
+          
+          res.json(userResponse);
+          return;
+        }
+      }
+
+      res.status(401).json({ error: "Invalid credentials" });
+    } catch (error) {
+      res.status(500).json({ error: "Login failed" });
+    }
+  });
+
+  app.get("/api/auth/me", async (req, res) => {
+    try {
+      const user = (req.session as any)?.user;
+      if (user) {
+        res.json(user);
+      } else {
+        res.status(401).json({ error: "Not authenticated" });
+      }
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get user info" });
+    }
+  });
+
+  app.post("/api/auth/logout", async (req, res) => {
+    try {
+      req.session.destroy((err) => {
+        if (err) {
+          res.status(500).json({ error: "Logout failed" });
+        } else {
+          res.clearCookie('connect.sid');
+          res.json({ success: true });
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Logout failed" });
+    }
+  });
+
+  // Authentication middleware for protected routes
+  const requireAuth = (req: Request, res: any, next: any) => {
+    const user = (req.session as any)?.user;
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    (req as any).user = user;
+    next();
+  };
+
+  // Dashboard Stats (protected)
+  app.get("/api/dashboard/stats", requireAuth, async (req, res) => {
     try {
       const stats = await storage.getDashboardStats();
       res.json(stats);
@@ -30,8 +131,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Document Upload
-  app.post("/api/documents/upload", upload.single('document'), async (req, res) => {
+  // Document Upload (protected)
+  app.post("/api/documents/upload", requireAuth, upload.single('document'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
