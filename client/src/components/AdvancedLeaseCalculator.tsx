@@ -439,54 +439,42 @@ export function AdvancedLeaseCalculator() {
               </p>
               
               <div className="grid grid-cols-3 gap-4">
-                <FormField
-                  control={form.control}
-                  name="creditRating"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Credit Rating</FormLabel>
-                      <FormControl>
-                        <Select value={field.value} onValueChange={field.onChange}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {creditRatings.map((rating) => (
-                              <SelectItem key={rating.value} value={rating.value}>
-                                {rating.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="assetClass"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Asset Class</FormLabel>
-                      <FormControl>
-                        <Select value={field.value} onValueChange={field.onChange}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {assetClasses.map((assetClass) => (
-                              <SelectItem key={assetClass.value} value={assetClass.value}>
-                                {assetClass.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="space-y-2">
+                  <Label>Credit Rating</Label>
+                  <Select 
+                    value={form.getValues("creditRating")} 
+                    onValueChange={(value) => form.setValue("creditRating", value as any)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {creditRatings.map((rating) => (
+                        <SelectItem key={rating.value} value={rating.value}>
+                          {rating.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Asset Class</Label>
+                  <Select 
+                    value={form.getValues("assetClass")} 
+                    onValueChange={(value) => form.setValue("assetClass", value as any)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {assetClasses.map((assetClass) => (
+                        <SelectItem key={assetClass.value} value={assetClass.value}>
+                          {assetClass.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="flex items-end">
                   <Button 
                     type="button" 
