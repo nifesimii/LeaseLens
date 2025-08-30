@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatNaira } from "@/lib/currency";
 import { FileText, Building, Calendar, TrendingUp } from "lucide-react";
+import { Link } from "wouter";
 import type { Lease } from "@/types/api";
 
 export default function Dashboard() {
@@ -117,33 +118,39 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              <div className="p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors">
-                <div className="flex items-center space-x-3">
-                  <FileText className="w-5 h-5 text-primary" />
-                  <div>
-                    <p className="font-medium">Upload New Document</p>
-                    <p className="text-sm text-gray-500">Process a new lease agreement</p>
+              <Link href="/upload">
+                <div className="p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors">
+                  <div className="flex items-center space-x-3">
+                    <FileText className="w-5 h-5 text-primary" />
+                    <div>
+                      <p className="font-medium">Upload New Document</p>
+                      <p className="text-sm text-gray-500">Process a new lease agreement</p>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors">
-                <div className="flex items-center space-x-3">
-                  <Building className="w-5 h-5 text-primary" />
-                  <div>
-                    <p className="font-medium">Create Manual Lease</p>
-                    <p className="text-sm text-gray-500">Add lease without document</p>
+              </Link>
+              <Link href="/calculations">
+                <div className="p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors">
+                  <div className="flex items-center space-x-3">
+                    <Building className="w-5 h-5 text-primary" />
+                    <div>
+                      <p className="font-medium">Create Manual Lease</p>
+                      <p className="text-sm text-gray-500">Add lease without document</p>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors">
-                <div className="flex items-center space-x-3">
-                  <TrendingUp className="w-5 h-5 text-primary" />
-                  <div>
-                    <p className="font-medium">Calculate IBR</p>
-                    <p className="text-sm text-gray-500">Nigerian market rates</p>
+              </Link>
+              <Link href="/calculations">
+                <div className="p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors">
+                  <div className="flex items-center space-x-3">
+                    <TrendingUp className="w-5 h-5 text-primary" />
+                    <div>
+                      <p className="font-medium">Calculate IBR</p>
+                      <p className="text-sm text-gray-500">Nigerian market rates</p>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Link>
             </div>
           </CardContent>
         </Card>
