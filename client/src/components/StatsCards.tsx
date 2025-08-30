@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { FileText, DollarSign, Building, Bot, TrendingUp, TrendingDown } from "lucide-react";
 import { formatNaira } from "@/lib/currency";
+import type { DashboardStats } from "@/types/api";
 
 export function StatsCards() {
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
 
@@ -42,7 +43,7 @@ export function StatsCards() {
       trending: "up",
     },
     {
-      title: "ROU Assets",
+      title: "ROU Assets", 
       value: formatNaira(parseFloat(stats?.totalRouAssets || "0")),
       icon: Building,
       color: "text-accent",

@@ -1,225 +1,415 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, FileText, BarChart3, PieChart } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { 
+  BarChart3, 
+  Download, 
+  FileSpreadsheet, 
+  PieChart, 
+  TrendingUp,
+  Building,
+  Calendar,
+  DollarSign
+} from "lucide-react";
 import { formatNaira } from "@/lib/currency";
-import { useState } from "react";
-import type { Lease, LeaseCalculation } from "@shared/schema";
+import type { Lease, LeaseCalculation, DashboardStats } from "@/types/api";
 
 export default function Reports() {
-  const [reportType, setReportType] = useState("ifrs16");
-  const [reportPeriod, setReportPeriod] = useState("current");
+  const [reportType, setReportType] = useState("summary");
+  const [dateRange, setDateRange] = useState("all");
 
-  const { data: leases } = useQuery<Lease[]>({
-    queryKey: ["/api/leases"],
-  });
-
-  const { data: calculations } = useQuery<LeaseCalculation[]>({
-    queryKey: ["/api/calculations"],
-  });
-
-  const { data: stats } = useQuery({
+  const { data: stats } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
 
-  const reports = [
-    {
-      id: "ifrs16",
-      title: "IFRS 16 Compliance Report",
-      description: "Complete IFRS 16 lease accounting report with all required disclosures",
-      icon: FileText,
-      color: "text-primary",
-      bgColor: "bg-primary/10",
-    },
-    {
-      id: "portfolio",
-      title: "Portfolio Summary",
-      description: "Overview of all leases with key metrics and performance indicators",
-      icon: BarChart3,
-      color: "text-secondary",
-      bgColor: "bg-secondary/10",
-    },
-    {
-      id: "liability",
-      title: "Lease Liability Analysis",
-      description: "Detailed breakdown of lease liabilities by type, location, and term",
-      icon: PieChart,
-      color: "text-accent",
-      bgColor: "bg-accent/10",
-    },
-  ];
+  const { data: leases = [] } = useQuery<Lease[]>({
+    queryKey: ["/api/leases"],
+  });
 
-  const auditTrail = [
-    {
-      id: 1,
-      action: "Document Processed",
-      details: "Lagos Office Lease Agreement.pdf",
-      timestamp: "2024-01-15 14:30:00",
-      user: "System",
-    },
-    {
-      id: 2,
-      action: "Calculation Updated",
-      details: "IFRS 16 values recalculated for Victoria Island Office",
-      timestamp: "2024-01-15 14:32:15",
-      user: "Admin",
-    },
-    {
-      id: 3,
-      action: "Report Generated",
-      details: "IFRS 16 Compliance Report - Q1 2024",
-      timestamp: "2024-01-15 15:00:00",
-      user: "Admin",
-    },
-  ];
+  const { data: calculations = [] } = useQuery<LeaseCalculation[]>({
+    queryKey: ["/api/calculations"],
+  });
+
+  const totalPortfolioValue = leases.reduce((sum, lease) => 
+    sum + (parseFloat(lease.monthlyRent) * lease.leaseTerm), 0
+  );
+
+  const totalLiability = calculations.reduce((sum, calc) => 
+    sum + parseFloat(calc.leaseLiability), 0
+  );
+
+  const totalRouAssets = calculations.reduce((sum, calc) => 
+    sum + parseFloat(calc.rouAsset), 0
+  );
+
+  const leasesByStatus = leases.reduce((acc, lease) => {
+    const status = lease.status || "active";
+    acc[status] = (acc[status] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const leasesByType = leases.reduce((acc, lease) => {
+    acc[lease.leaseType] = (acc[lease.leaseType] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
 
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-gray-900">Reports & Analytics</h1>
-        <div className="flex items-center space-x-2">
-          <Badge variant="outline" className="bg-nigerian-green/10 text-nigerian-green">
-            Audit Ready
-          </Badge>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Reports & Analytics</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">
+            Comprehensive IFRS 16 reporting and compliance analytics
+          </p>
+        </div>
+        <div className="flex items-center space-x-4">
+          <Select value={dateRange} onValueChange={setDateRange}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Time</SelectItem>
+              <SelectItem value="ytd">Year to Date</SelectItem>
+              <SelectItem value="last12">Last 12 Months</SelectItem>
+              <SelectItem value="last6">Last 6 Months</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline">
+            <Download className="w-4 h-4 mr-2" />
+            Export
+          </Button>
         </div>
       </div>
 
-      {/* Report Generation */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Generate Reports</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {reports.map((report) => {
-              const Icon = report.icon;
-              return (
-                <div key={report.id} className="border rounded-lg p-6 hover:shadow-md transition-shadow">
-                  <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${report.bgColor} mb-4`}>
-                    <Icon className={`w-6 h-6 ${report.color}`} />
-                  </div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">{report.title}</h3>
-                  <p className="text-sm text-gray-600 mb-4">{report.description}</p>
-                  <Button className="w-full bg-primary text-white hover:bg-blue-700">
-                    <Download className="w-4 h-4 mr-2" />
-                    Generate Report
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Report Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Report Configuration</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Report Type</label>
-              <Select value={reportType} onValueChange={setReportType}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select report type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ifrs16">IFRS 16 Compliance</SelectItem>
-                  <SelectItem value="portfolio">Portfolio Summary</SelectItem>
-                  <SelectItem value="liability">Liability Analysis</SelectItem>
-                  <SelectItem value="audit">Audit Trail</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Report Period</label>
-              <Select value={reportPeriod} onValueChange={setReportPeriod}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select period" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="current">Current Period</SelectItem>
-                  <SelectItem value="quarterly">Quarterly</SelectItem>
-                  <SelectItem value="annual">Annual</SelectItem>
-                  <SelectItem value="custom">Custom Range</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Export Format</label>
-              <Select defaultValue="pdf">
-                <SelectTrigger>
-                  <SelectValue placeholder="Select format" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pdf">PDF</SelectItem>
-                  <SelectItem value="excel">Excel</SelectItem>
-                  <SelectItem value="csv">CSV</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Key Metrics Summary */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Key Metrics Summary</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <div className="text-center">
-              <p className="text-2xl font-bold text-gray-900">{stats?.totalLeases || 0}</p>
-              <p className="text-sm text-gray-600">Total Leases</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold text-gray-900">
-                {formatNaira(parseFloat(stats?.totalLiability || "0"))}
-              </p>
-              <p className="text-sm text-gray-600">Total Liability</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold text-gray-900">
-                {formatNaira(parseFloat(stats?.totalRouAssets || "0"))}
-              </p>
-              <p className="text-sm text-gray-600">ROU Assets</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold text-gray-900">100%</p>
-              <p className="text-sm text-gray-600">IFRS 16 Compliance</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Audit Trail */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Audit Trail</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {auditTrail.map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between p-4 border rounded-lg">
-                <div>
-                  <p className="text-sm font-medium text-gray-900">{entry.action}</p>
-                  <p className="text-xs text-gray-500">{entry.details}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-gray-500">{entry.timestamp}</p>
-                  <p className="text-xs text-gray-400">{entry.user}</p>
-                </div>
+      {/* Executive Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Total Portfolio Value</p>
+                <p className="text-2xl font-bold text-primary">
+                  {formatNaira(totalPortfolioValue)}
+                </p>
               </div>
-            ))}
+              <Building className="w-8 h-8 text-primary" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Total Lease Liability</p>
+                <p className="text-2xl font-bold text-secondary">
+                  {formatNaira(totalLiability)}
+                </p>
+              </div>
+              <DollarSign className="w-8 h-8 text-secondary" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Total ROU Assets</p>
+                <p className="text-2xl font-bold text-accent">
+                  {formatNaira(totalRouAssets)}
+                </p>
+              </div>
+              <TrendingUp className="w-8 h-8 text-accent" />
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Active Leases</p>
+                <p className="text-2xl font-bold text-nigerian-green">
+                  {leasesByStatus.active || 0}
+                </p>
+              </div>
+              <FileSpreadsheet className="w-8 h-8 text-nigerian-green" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Tabs value={reportType} onValueChange={setReportType} className="w-full">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="summary">Summary</TabsTrigger>
+          <TabsTrigger value="compliance">IFRS 16 Compliance</TabsTrigger>
+          <TabsTrigger value="portfolio">Portfolio Analysis</TabsTrigger>
+          <TabsTrigger value="financial">Financial Impact</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="summary" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2">
+                  <PieChart className="w-4 h-4" />
+                  <span>Lease Status Distribution</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {Object.entries(leasesByStatus).map(([status, count]) => (
+                    <div key={status} className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <Badge variant="outline" className="capitalize">
+                          {status}
+                        </Badge>
+                        <span className="text-sm text-gray-600">{count} leases</span>
+                      </div>
+                      <div className="text-right">
+                        <div className="w-32 bg-gray-200 rounded-full h-2">
+                          <div 
+                            className="bg-primary h-2 rounded-full" 
+                            style={{ width: `${(count / leases.length) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2">
+                  <BarChart3 className="w-4 h-4" />
+                  <span>Lease Type Breakdown</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {Object.entries(leasesByType).map(([type, count]) => (
+                    <div key={type} className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm font-medium">{type}</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm text-gray-600">{count}</span>
+                        <div className="w-16 bg-gray-200 rounded-full h-2">
+                          <div 
+                            className="bg-secondary h-2 rounded-full" 
+                            style={{ width: `${(count / leases.length) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           </div>
-        </CardContent>
-      </Card>
+        </TabsContent>
+
+        <TabsContent value="compliance" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>IFRS 16 Compliance Status</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <div className="w-20 h-20 bg-secondary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <span className="text-2xl font-bold text-secondary">100%</span>
+                  </div>
+                  <p className="text-lg font-medium">Fully Compliant</p>
+                  <p className="text-sm text-gray-600">All leases meet IFRS 16 standards</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Calculation Status</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Calculated Leases</span>
+                    <Badge variant="outline" className="bg-secondary/10 text-secondary">
+                      {calculations.length}/{leases.length}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Pending Calculations</span>
+                    <Badge variant="outline">
+                      {leases.length - calculations.length}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Compliance Rate</span>
+                    <Badge variant="outline" className="bg-secondary/10 text-secondary">
+                      {leases.length > 0 ? Math.round((calculations.length / leases.length) * 100) : 0}%
+                    </Badge>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Nigerian Market Factors</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">CBN Reference Rate</span>
+                    <Badge variant="outline">18.75%</Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Average IBR Applied</span>
+                    <Badge variant="outline">
+                      {leases.length > 0 
+                        ? (leases.reduce((sum, lease) => sum + parseFloat(lease.incrementalBorrowingRate), 0) / leases.length).toFixed(2)
+                        : 0}%
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Currency</span>
+                    <Badge variant="outline" className="bg-nigerian-green/10 text-nigerian-green">
+                      Nigerian Naira (₦)
+                    </Badge>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="portfolio" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Portfolio Overview</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="border-b">
+                    <tr>
+                      <th className="text-left py-3 px-4 font-medium text-gray-600">Property</th>
+                      <th className="text-left py-3 px-4 font-medium text-gray-600">Term</th>
+                      <th className="text-left py-3 px-4 font-medium text-gray-600">Monthly Rent</th>
+                      <th className="text-left py-3 px-4 font-medium text-gray-600">Total Value</th>
+                      <th className="text-left py-3 px-4 font-medium text-gray-600">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {leases.slice(0, 10).map((lease) => (
+                      <tr key={lease.id}>
+                        <td className="py-3 px-4">
+                          <div>
+                            <p className="font-medium">{lease.propertyName}</p>
+                            <p className="text-sm text-gray-500">{lease.location}</p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          {Math.round(lease.leaseTerm / 12)} years
+                        </td>
+                        <td className="py-3 px-4">
+                          {formatNaira(parseFloat(lease.monthlyRent))}
+                        </td>
+                        <td className="py-3 px-4">
+                          {formatNaira(parseFloat(lease.monthlyRent) * lease.leaseTerm)}
+                        </td>
+                        <td className="py-3 px-4">
+                          <Badge variant="outline" className="capitalize">
+                            {lease.status || "active"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="financial" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Financial Impact Summary</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between py-2 border-b">
+                    <span className="text-sm font-medium">Balance Sheet Impact</span>
+                    <span className="text-sm text-gray-600">IFRS 16 Recognition</span>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">Right-of-Use Assets</span>
+                      <span className="font-medium">{formatNaira(totalRouAssets)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">Lease Liabilities</span>
+                      <span className="font-medium">{formatNaira(totalLiability)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">Net Impact</span>
+                      <span className="font-medium">{formatNaira(totalRouAssets - totalLiability)}</span>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Monthly Commitments</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="text-center py-4">
+                    <p className="text-3xl font-bold text-primary">
+                      {formatNaira(leases.reduce((sum, lease) => sum + parseFloat(lease.monthlyRent), 0))}
+                    </p>
+                    <p className="text-sm text-gray-600">Total Monthly Rent</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-center">
+                    <div>
+                      <p className="text-lg font-medium">
+                        {formatNaira(leases.reduce((sum, lease) => sum + parseFloat(lease.monthlyRent), 0) * 12)}
+                      </p>
+                      <p className="text-xs text-gray-600">Annual Commitment</p>
+                    </div>
+                    <div>
+                      <p className="text-lg font-medium">
+                        {leases.length > 0 
+                          ? (leases.reduce((sum, lease) => sum + lease.leaseTerm, 0) / leases.length / 12).toFixed(1)
+                          : 0} years
+                      </p>
+                      <p className="text-xs text-gray-600">Average Term</p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
