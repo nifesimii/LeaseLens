@@ -1,9 +1,25 @@
-import { pgTable, text, serial, integer, decimal, timestamp, boolean, json } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, decimal, timestamp, boolean, json, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Users table for Clerk integration
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  clerkId: varchar("clerk_id", { length: 255 }).notNull().unique(),
+  email: varchar("email", { length: 255 }).notNull(),
+  firstName: varchar("first_name", { length: 100 }),
+  lastName: varchar("last_name", { length: 100 }),
+  role: text("role").default("user"), // admin, user, viewer
+  department: text("department"),
+  isActive: boolean("is_active").default(true),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const leaseDocuments = pgTable("lease_documents", {
   id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
   filename: text("filename").notNull(),
   documentType: text("document_type").notNull(), // Commercial Lease Agreement, Deed of Lease, Deed of Sub-Lease
   uploadDate: timestamp("upload_date").defaultNow(),
@@ -15,6 +31,7 @@ export const leaseDocuments = pgTable("lease_documents", {
 export const leases = pgTable("leases", {
   id: serial("id").primaryKey(),
   documentId: integer("document_id").references(() => leaseDocuments.id),
+  userId: integer("user_id").references(() => users.id),
   propertyName: text("property_name").notNull(),
   location: text("location").notNull(),
   lessor: text("lessor").notNull(),
@@ -44,7 +61,18 @@ export const leaseCalculations = pgTable("lease_calculations", {
   calculationDetails: json("calculation_details"),
 });
 
+export const insertUserSchema = createInsertSchema(users).pick({
+  clerkId: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  role: true,
+  department: true,
+  isActive: true,
+});
+
 export const insertLeaseDocumentSchema = createInsertSchema(leaseDocuments).pick({
+  userId: true,
   filename: true,
   documentType: true,
   processingStatus: true,
@@ -54,6 +82,7 @@ export const insertLeaseDocumentSchema = createInsertSchema(leaseDocuments).pick
 
 export const insertLeaseSchema = createInsertSchema(leases).pick({
   documentId: true,
+  userId: true,
   propertyName: true,
   location: true,
   lessor: true,
@@ -79,10 +108,12 @@ export const insertLeaseCalculationSchema = createInsertSchema(leaseCalculations
   calculationDetails: true,
 });
 
+export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertLeaseDocument = z.infer<typeof insertLeaseDocumentSchema>;
 export type InsertLease = z.infer<typeof insertLeaseSchema>;
 export type InsertLeaseCalculation = z.infer<typeof insertLeaseCalculationSchema>;
 
+export type User = typeof users.$inferSelect;
 export type LeaseDocument = typeof leaseDocuments.$inferSelect;
 export type Lease = typeof leases.$inferSelect;
 export type LeaseCalculation = typeof leaseCalculations.$inferSelect;
